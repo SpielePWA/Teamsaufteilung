@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welches Team bist du?</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17131f);--ink:light-dark(#1b1524,#f7f3fb);--soft:light-dark(#efeaf5,#2a2436);--line:light-dark(#8a8196,#8d84a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0 0 12px}h1{font-size:36px}h2{font-size:26px}
+main{max-width:560px;margin:auto;padding:26px 18px 48px}main.wide{max-width:1100px}
+label,legend{font-weight:600;display:block;margin:0 0 6px;padding:0}
+input,textarea{width:100%;font:inherit;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);cursor:pointer}
+.go{background:var(--ink);color:var(--bg);width:100%;min-height:56px;font-size:19px}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
+form>*{margin:0 0 18px}fieldset{border:0;padding:0}.err{color:light-dark(#b3001b,#ff9aa6);font-weight:600;min-height:1.5em;margin:0 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg label{position:relative;margin:0}.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:grid;place-items:center;min-height:50px;border:2px solid var(--line);border-radius:12px;font-size:16px}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg input:focus-visible+span{outline:3px solid #2f7bff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&display=swap">
+</head><body>
+<style>.band{display:grid;grid-template-columns:repeat(6,1fr);height:32vh;max-height:260px;min-height:150px}.band b{display:grid;place-items:end center;padding-bottom:6px;font-size:clamp(44px,12vw,110px);line-height:1;font-weight:800;color:#17131f}</style>
+<section id="join">
+<div class="band" aria-hidden="true"><b style="background:#ff5a4f">1</b><b style="background:#ffc91f">2</b><b style="background:#3ecf74">3</b><b style="background:#38b6ff">4</b><b style="background:#b48cff">5</b><b style="background:#ff8ac4">6</b></div>
+<main>
+<h1>Welches Team bist du?</h1>
+<form id="f">
+<div><label for="nm">Name</label><input id="nm" autocomplete="name" maxlength="40" placeholder="Vor- und Nachname"></div>
+<fieldset><legend>Geschlecht</legend><div class="seg">
+<label><input type="radio" name="g" id="gw" value="w"><span>Weiblich</span></label>
+<label><input type="radio" name="g" id="gm" value="m"><span>Männlich</span></label>
+<label><input type="radio" name="g" id="gd" value="d"><span>Divers</span></label></div></fieldset>
+<div><label for="ag">Alter</label><input id="ag" inputmode="numeric" maxlength="2" placeholder="z. B. 15"></div>
+<p class="err" id="fe" role="alert"></p>
+<button class="go" id="go">Mein Team anzeigen</button>
+</form>
+<p>Deinen Namen kann nur die Spielleitung lesen. Alles wird nach etwa 12 Stunden gelöscht.</p>
+</main></section>
+
+<style>#res{min-height:100vh;min-height:100dvh;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;color:#17131f}
+#res h1{font-size:40px;margin:0}#num{font-size:min(68vw,48vh);line-height:.95;font-weight:800;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.3)}}#res p{font-size:20px;margin:8px 0 24px;overflow-wrap:anywhere}#res button{background:#17131f;color:#fff}</style>
+<section id="res" hidden><h1>Team</h1><div id="num"></div><p id="who"></p></section>
+
+<style>#teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:18px 0}.t{border-radius:16px;padding:16px;color:#17131f}.t h2{margin:0}.t p{margin:2px 0 8px}.t ul{margin:0;padding:0;list-style:none;columns:2;overflow-wrap:anywhere}.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}</style>
+<section id="lead" hidden><main class="wide">
+<h1>Wer ist in welchem Team?</h1>
+<p><b id="cnt">0</b> Mitspieler. <span id="st" role="status">Verbinde …</span></p>
+<label for="q">Person suchen</label><input id="q" type="search">
+<div id="teams"></div><button id="copy">Teams kopieren</button>
+</main></section>
+<script>
+{
+const $=i=>document.getElementById(i),C=['#ff5a4f','#ffc91f','#3ecf74','#38b6ff','#b48cff','#ff8ac4'];
+const URL_='https://ntfy.sh/teams-480ce273420551266a32fdf3',X='TNtlNGtgBnAfJO5sJya70rDi6jfOQnVjfPyNCJS4sAo',Y='rQ7yzeT7ykmudcq1ZhY87EOVYTA7L13EAD94i8GAkx4',EC={name:'ECDH',namedCurve:'P-256'},STD=11*36e5;
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const show=id=>{for(const s of['join','res','lead'])$(s).hidden=s!==id;scrollTo(0,0)},wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const aes=(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function lock(name){const pub=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:X,y:Y},EC,false,[]),e=await crypto.subtle.generateKey(EC,true,['deriveKey']),iv=crypto.getRandomValues(new Uint8Array(12));
+return{k:b64(await crypto.subtle.exportKey('raw',e.publicKey)),i:b64(iv),c:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes(e.privateKey,pub),new TextEncoder().encode(name)))}}
+async function open_(m,priv){try{const pub=await crypto.subtle.importKey('raw',un(m.k),EC,false,[]);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(m.i)},await aes(priv,pub),un(m.c)))}catch{return null}}
+function read(ev){if(ev.event!=='message')return null;try{const m=JSON.parse(ev.message);if(!/^[wmd]$/.test(m.g)||!Number.isInteger(m.a)||m.a<1||m.a>99||typeof m.u!=='string')return null;return{id:String(ev.id),t:+ev.time,g:m.g,a:m.a,u:m.u,k:m.k,i:m.i,c:m.c}}catch{return null}}
+// Alle Geräte rechnen dieselbe Reihenfolge durch und kommen so auf dieselben Teams
+function assign(list){const T=C.map((_,n)=>({n,p:[],s:0,w:0,m:0,d:0})),seen=new Set;
+for(const p of[...list].sort((x,y)=>x.t-y.t||(x.id<y.id?-1:1))){if(seen.has(p.u))continue;seen.add(p.u);const min=Math.min(...T.map(t=>t.p.length)),r=t=>(p.id.charCodeAt(t.n%p.id.length)*31+t.n*17)%97;
+const t=T.filter(t=>t.p.length<=min+1).sort((x,y)=>x[p.g]-y[p.g]||x.p.length-y.p.length||x.s-y.s||r(x)-r(y))[0];t.p.push(p);t.s+=p.a;t[p.g]++}return T}
+async function net(url,opt){for(let n=0;n<40;n++){try{const r=await fetch(url,opt);if(r.ok)return r;if(r.status!==429&&r.status<500)throw 0}catch(e){if(e===0)throw e}$('fe').textContent='Gerade ist viel los. Bitte kurz warten, es geht gleich weiter …';await wait(3000+Math.random()*4000)}throw 0}
+function result(v){$('num').textContent=v.team;$('who').textContent=v.n+', du bist in Team '+v.team+'!';$('res').style.background=C[v.team-1];show('res')}
+async function finish(v){await wait(2500);const l=(await(await net(URL_+'/json?poll=1&since=all')).text()).split('\n').filter(Boolean).map(x=>{try{return read(JSON.parse(x))}catch{return null}}).filter(Boolean);
+const t=assign(l).findIndex(t=>t.p.some(p=>p.u===v.u));if(t<0)throw 0;v.team=t+1;save('spieler',v);result(v)}
+async function go(v){$('go').disabled=true;$('go').textContent='Team wird ausgelost …';$('fe').textContent='';try{if(!v.sent){await net(URL_,{method:'POST',body:JSON.stringify({g:v.g,a:v.a,u:v.u,...await lock(v.n)})});v.sent=Date.now();save('spieler',v)}await finish(v)}catch{$('fe').textContent='Das hat nicht geklappt. Bitte prüfe dein Internet und tippe noch einmal.'}$('go').disabled=false;$('go').textContent='Mein Team anzeigen'}
+let draft=null;
+$('f').onsubmit=e=>{e.preventDefault();const n=$('nm').value.trim(),g=document.querySelector('[name=g]:checked')?.value,a=+$('ag').value;
+const m=!n?'Bitte gib deinen Namen ein.':!g?'Bitte wähle dein Geschlecht.':!(Number.isInteger(a)&&a>0)?'Bitte gib dein Alter als Zahl ein.':'';$('fe').textContent=m;if(m)return;
+if(!draft)draft={u:b64(crypto.getRandomValues(new Uint8Array(9)))};if(!draft.sent)Object.assign(draft,{n,g,a});go(draft)};
+function leader(d){show('lead');document.title='Team-Übersicht';const all=new Map;let priv,T=assign([]),timer;
+const find=()=>{const q=$('q').value.trim().toLowerCase();for(const l of document.querySelectorAll('#teams li'))l.hidden=!!q&&!l.textContent.toLowerCase().includes(q)};
+const draw=()=>{T=assign(all.values());$('cnt').textContent=T.reduce((s,t)=>s+t.p.length,0);$('teams').replaceChildren(...T.map((t,i)=>{const b=document.createElement('div'),h=document.createElement('h2'),s=document.createElement('p'),u=document.createElement('ul');b.className='t';b.style.background=C[i];h.textContent='Team '+(i+1);
+s.textContent=t.p.length+' Personen, '+t.w+' w, '+t.m+' m'+(t.d?', '+t.d+' d':'')+(t.p.length?', Ø '+(t.s/t.p.length).toFixed(1).replace('.',',')+' Jahre':'');u.append(...t.p.map(p=>{const l=document.createElement('li');l.textContent=(p.n||'(nicht lesbar)')+' ('+p.a+')';return l}));b.append(h,s,u);return b}));find()};
+$('q').oninput=find;$('copy').onclick=async()=>{const s=T.map((t,i)=>'*Team '+(i+1)+'*\n'+t.p.map(p=>p.n||'?').join('\n')).join('\n\n');try{await navigator.clipboard.writeText(s);$('copy').textContent='Kopiert'}catch{$('copy').textContent='Kopieren ging nicht'}setTimeout(()=>$('copy').textContent='Teams kopieren',2000)};
+draw();(async()=>{try{priv=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:X,y:Y,d},EC,false,['deriveKey'])}catch{$('st').textContent='Der Link ist unvollständig. Bitte den ganzen Link kopieren.';return}
+for(const p of load('alle')||[])all.set(p.id,p);draw();
+const connect=()=>{const es=new EventSource(URL_+'/sse?since=all');es.onopen=()=>$('st').textContent='Live verbunden, neue Leute erscheinen von allein.';
+es.onmessage=async e=>{let p;try{p=read(JSON.parse(e.data))}catch{}if(!p||all.has(p.id))return;p.n=await open_(p,priv);all.set(p.id,p);clearTimeout(timer);timer=setTimeout(()=>{save('alle',[...all.values()]);draw()},150)};
+es.onerror=()=>{$('st').textContent='Verbindung unterbrochen, versuche es erneut …';if(es.readyState===2){es.close();setTimeout(connect,6000)}}};connect()})()}
+const key=/^#leitung=([\w-]{43})/.exec(location.hash);
+if(location.hash.startsWith('#leitung'))leader(key?key[1]:'');else{const me=load('spieler');if(me&&me.sent&&Date.now()-me.sent<STD){if(me.team)result(me);else{draft=me;$('nm').value=me.n;$('ag').value=me.a;$('g'+me.g).checked=true;go(me)}}}
+addEventListener('hashchange',()=>location.reload());
+}
+</script></body></html>
