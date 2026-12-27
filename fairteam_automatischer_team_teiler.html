@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FairTeam – Automatischer Team-Teiler</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- PeerJS 1.5.4 & QRCode.js 1.0.0 via CDN -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <style>
+    body {
+      background-color: #0f172a;
+  <!-- PeerJS 1.5.4 (abgesichert) – QR-Code wird 100% lokal inline als SVG generiert -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
+  <style>
+    body {
+      background-color: #0E0F12;
+      background-image:
+        radial-gradient(at 15% 10%, rgba(56, 189, 248, 0.08) 0px, transparent 50%),
+        radial-gradient(at 85% 15%, rgba(99, 102, 241, 0.08) 0px, transparent 50%);
+      background-attachment: fixed;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .glass {
+      background: #181A20;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .glass-strong {
+      background: #181A20;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* QR-Code Container */
+    #qr-code-box svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.5rem;
+    }
+
+    /* Dezente Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- ==================== HOST / HAUPTANSICHT ==================== -->
+  <div id="host-app" class="hidden flex-1 flex-col w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 gap-6">
+
+    <!-- Kopfzeile -->
+    <header class="glass rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+      <div class="flex items-center gap-3 flex-wrap">
+        <!-- Home-Button -->
+        <a href="../"
+           title="Zurück zur Spiele-Übersicht"
+           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/90 border border-white/10 text-slate-200 text-sm font-semibold transition active:scale-95">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V20a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V9.5" />
+          </svg>
+          <span class="hidden sm:inline">Spiele-Übersicht</span>
+        </a>
+
+        <!-- Titel & Badges -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 bg-clip-text text-transparent">
+            FairTeam
+          </h1>
+          <span id="header-room-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 border border-sky-500/30 text-xs font-bold text-sky-300">
+            <span id="header-conn-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            Raum: <span id="header-room-code" class="tracking-widest">----</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 border border-emerald-500/30 text-xs font-bold text-emerald-300">
+            👥 <span id="header-participant-count">0</span> Teilnehmer
+          </span>
+        </div>
+      </div>
+
+      <!-- Admin-Login / Sperren Button -->
+      <div class="flex items-center gap-2">
+        <button id="btn-header-admin"
+                type="button"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-500/20 transition active:scale-95">
+          🔐 Admin-Login
+        </button>
+      </div>
+    </header>
+
+    <!-- Hauptbereich: Öffentliche QR-Ansicht + Optional öffentliche Teams -->
+    <main class="flex-1 flex flex-col gap-6">
+
+      <!-- Öffentliche QR- & Beitritts-Karte -->
+      <section id="public-qr-section" class="glass rounded-3xl p-6 sm:p-8 shadow-2xl">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+          <!-- Linke Spalte: Großer QR-Code -->
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div class="bg-white p-5 rounded-3xl shadow-2xl flex flex-col items-center gap-3 w-full max-w-[300px]">
+              <div id="qr-code-box" class="w-[244px] h-[244px] flex items-center justify-center bg-white rounded-xl">
+                <span class="text-slate-500 text-sm font-semibold">Erstelle QR-Code...</span>
+              </div>
+              <div class="text-center w-full pt-1 border-t border-slate-200">
+                <div class="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">Raumcode</div>
+                <div id="public-room-code" class="text-3xl font-black tracking-[0.22em] text-slate-900 mt-0.5">----</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4 w-full max-w-[300px]">
+              <button id="btn-copy-link" type="button"
+                      class="flex-1 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold shadow-lg shadow-sky-500/20 transition active:scale-95">
+                🔗 Link kopieren
+              </button>
+              <button id="btn-new-room" type="button"
+                      title="Neuen Raumcode generieren"
+                      class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-sm font-bold transition active:scale-95">
+                🔄 Neuer Raum
+              </button>
+            </div>
+          </div>
+
+          <!-- Rechte Spalte: Infos, Live-Zähler & Aktionen -->
+          <div class="lg:col-span-7 flex flex-col gap-5 text-center lg:text-left">
+            <div>
+              <span id="public-conn-status" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/70 border border-white/10 text-xs font-bold text-amber-300 mb-3">
+                ⏳ Verbinde mit Online-Server...
+              </span>
+              <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+                Scanne den QR-Code &amp; lass dich fair zuteilen!
+              </h2>
+              <p class="text-slate-300 text-base sm:text-lg mt-2.5 max-w-xl mx-auto lg:mx-0">
+                Gib einfach deinen <strong>Namen</strong>, dein <strong>Alter</strong> und dein <strong>Geschlecht</strong> ein – FairTeam sorgt automatisch für perfekt ausgeglichene Teams.
+              </p>
+            </div>
+
+            <!-- Live-Zähler Box -->
+            <div class="grid grid-cols-2 gap-3 max-w-md mx-auto lg:mx-0 w-full">
+              <div class="rounded-2xl bg-slate-900/70 border border-white/10 p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Eingetragen</div>
+                <div class="text-3xl font-black text-emerald-400 mt-1" id="public-participant-count">0</div>
+              </div>
+              <div class="rounded-2xl bg-slate-900/70 border border-white/10 p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Aktive Teams</div>
+                <div class="text-3xl font-black text-sky-400 mt-1" id="public-team-count">2</div>
+              </div>
+            </div>
+
+            <!-- Aktionsbuttons -->
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+              <button id="btn-direct-join" type="button"
+                      class="px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/20 transition active:scale-95">
+                📱 Hier direkt eintragen (ohne Handy)
+              </button>
+              <button id="btn-public-admin-login" type="button"
+                      class="px-5 py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-indigo-400/40 text-indigo-200 font-bold text-sm sm:text-base transition active:scale-95">
+                🔐 Admin-Login: Teams einsehen
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Öffentliche Team-Ansicht (nur sichtbar, wenn Admin "Teams öffentlich am Beamer zeigen" aktiviert hat und Admin gesperrt ist) -->
+      <section id="public-teams-section" class="hidden flex-col gap-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-2xl font-black text-white">🏆 Aktuelle Team-Einteilung</h2>
+          <span class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300">
+            Live-Beamer-Ansicht
+          </span>
+        </div>
+        <div id="public-teams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- ==================== ADMIN-BEREICH (PASSWORT-GESCHÜTZT) ==================== -->
+      <section id="admin-section" class="hidden flex-col gap-5">
+
+        <!-- Konfigurationsleiste -->
+        <div class="glass rounded-3xl p-5 sm:p-6 flex flex-col gap-5 shadow-xl border-indigo-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+                🔓 Admin-Steuerzentrale
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Teams verwalten, ausbalancieren &amp; Live-Anzeige steuern. Alle Daten werden lokal gespeichert.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-change-password" type="button"
+                      class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-xs sm:text-sm font-bold transition active:scale-95">
+                🔑 Passwort ändern
+              </button>
+              <button id="btn-admin-lock" type="button"
+                      class="px-3.5 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold transition active:scale-95">
+                🔒 Admin sperren
+              </button>
+            </div>
+          </div>
+
+          <!-- Einstellungen Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+            <!-- Team-Anzahl -->
+            <div class="rounded-2xl bg-slate-900/60 border border-white/10 p-3.5 flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-200">Anzahl Teams (2–8)</span>
+              <div class="flex items-center gap-2">
+                <button id="btn-teams-minus" type="button"
+                        class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-black text-lg transition active:scale-95">−</button>
+                <span id="admin-team-count" class="w-7 text-center font-black text-lg text-sky-400">2</span>
+                <button id="btn-teams-plus" type="button"
+                        class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-black text-lg transition active:scale-95">+</button>
+              </div>
+            </div>
+
+            <!-- Toggle: Team sofort am Handy anzeigen -->
+            <label class="rounded-2xl bg-slate-900/60 border border-white/10 p-3.5 flex items-center justify-between gap-3 cursor-pointer select-none">
+              <span class="text-sm font-bold text-slate-200 leading-snug">Team sofort auf Handy zeigen</span>
+              <input id="toggle-show-on-phone" type="checkbox" class="sr-only peer" checked />
+              <div class="relative w-11 h-6 bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 shrink-0"></div>
+            </label>
+
+            <!-- Toggle: Teams öffentlich am Beamer zeigen -->
+            <label class="rounded-2xl bg-slate-900/60 border border-white/10 p-3.5 flex items-center justify-between gap-3 cursor-pointer select-none">
+              <span class="text-sm font-bold text-slate-200 leading-snug">Teams öffentlich am Beamer</span>
+              <input id="toggle-public-beamer" type="checkbox" class="sr-only peer" />
+              <div class="relative w-11 h-6 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 transition after:content-[''] after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 shrink-0"></div>
+            </label>
+          </div>
+
+          <!-- Aktionsleiste -->
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button id="btn-rebalance" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-500/20 transition active:scale-95">
+              ⚖️ Optimal neu ausbalancieren
+            </button>
+            <button id="btn-add-manual" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition active:scale-95">
+              ➕ Teilnehmer manuell hinzufügen
+            </button>
+            <button id="btn-add-demo" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-sky-300 text-sm font-bold transition active:scale-95">
+              ✨ Demo-Teilnehmer
+            </button>
+            <button id="btn-copy-teams" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-sm font-bold transition active:scale-95">
+              📋 Teams als Text kopieren
+            </button>
+            <button id="btn-clear-all" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-200 text-sm font-bold transition active:scale-95 ml-auto">
+              🗑️ Alle Teilnehmer löschen
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin Team-Karten Grid -->
+        <div id="admin-teams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== SMARTPHONE-CLIENT-ANSICHT (?join=CODE) ==================== -->
+  <div id="client-app" class="hidden flex-1 flex-col items-center justify-center w-full max-w-md mx-auto px-4 py-6">
+    <!-- Wird dynamisch per JS gerendert -->
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Admin-Login -->
+  <div id="modal-login" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-white">🔐 Admin-Login</h3>
+        <button data-close-modal="modal-login" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <p class="text-sm text-slate-300">Gib das Admin-Passwort ein, um die Teams einzusehen und zu verwalten.</p>
+      <form id="form-admin-login" class="flex flex-col gap-3">
+        <input id="input-admin-password" type="password" autocomplete="current-password" required
+               placeholder="Passwort eingeben..."
+               class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold" />
+        <div id="login-default-hint" class="text-xs text-slate-400 bg-slate-900/70 border border-white/5 rounded-xl px-3 py-2">
+          💡 Standard-Passwort beim ersten Start: <code class="text-sky-300 font-bold">admin123</code>
+        </div>
+        <div id="login-error-msg" class="hidden text-xs font-bold text-rose-400">Falsches Passwort! Bitte erneut versuchen.</div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold shadow-lg transition active:scale-95">
+          🔓 Entsperren
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Passwort ändern -->
+  <div id="modal-password" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-white">🔑 Passwort ändern</h3>
+        <button data-close-modal="modal-password" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <form id="form-change-password" class="flex flex-col gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Neues Passwort (mind. 4 Zeichen)</label>
+          <input id="input-new-password" type="password" minlength="4" required
+                 placeholder="Neues Passwort..."
+                 class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold shadow-lg transition active:scale-95">
+          Speichern
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Teilnehmer hinzufügen (Direkt am Gerät ODER Admin manuell) -->
+  <div id="modal-add-person" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-md shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-add-title" class="text-xl font-black text-white">📱 Direkt eintragen</h3>
+        <button data-close-modal="modal-add-person" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <form id="form-add-person" class="flex flex-col gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Name</label>
+          <input id="add-name" type="text" maxlength="28" required placeholder="z. B. Lukas"
+                 class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Alter (4–110)</label>
+          <input id="add-age" type="number" min="4" max="110" required placeholder="z. B. 17"
+                 class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Geschlecht</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-add-gender="m"
+                    class="add-gender-btn py-3.5 rounded-xl border-2 border-white/15 bg-slate-900/70 text-slate-200 font-bold text-base transition">
+              ♂ Männlich
+            </button>
+            <button type="button" data-add-gender="w"
+                    class="add-gender-btn py-3.5 rounded-xl border-2 border-white/15 bg-slate-900/70 text-slate-200 font-bold text-base transition">
+              ♀ Weiblich
+            </button>
+          </div>
+        </div>
+        <div id="add-person-error" class="hidden text-xs font-bold text-rose-400">Bitte wähle ein Geschlecht aus.</div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow-lg transition active:scale-95">
+          🚀 In Team einteilen
+        </button>
+      </form>
+      <!-- Ergebnis-Banner nach Direkt-Eintragung -->
+      <div id="direct-join-result" class="hidden flex-col items-center text-center gap-3 py-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Bestätigung (z. B. Alle Teilnehmer löschen) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-4">
+      <h3 class="text-xl font-black text-white">⚠️ Alle Teilnehmer löschen?</h3>
+      <p class="text-sm text-slate-300">Alle eingetragenen Personen werden aus den Teams entfernt. Dieser Schritt kann nicht rückgängig gemacht werden.</p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button data-close-modal="modal-confirm" type="button"
+                class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">
+          Abbrechen
+        </button>
+        <button id="btn-confirm-clear" type="button"
+                class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">
+          Ja, alle löschen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast-Benachrichtigung -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         1. KONSTANTEN & HILFSFUNKTIONEN
+         ========================================================= */
+      const STORAGE_KEY = "fairteam_host_state_v1";
+      const DEFAULT_PASSWORD = "admin123";
+
+      // Klare Akzentfarben für bis zu 8 Teams
+      const TEAM_COLORS = [
+        "#38bdf8", // Sky
+        "#f59e0b", // Amber
+        "#10b981", // Emerald
+        "#f43f5e", // Rose
+        "#a855f7", // Purple
+        "#3b82f6", // Blue
+        "#ec4899", // Pink
+        "#14b8a6"  // Teal
+      ];
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[m]));
+      }
+
+      function generateRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 4; i++) {
+          code += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return code;
+      }
+
+      function generateId() {
+        return "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      /* =========================================================
+         1b. INLINE QR-CODE-GENERATOR (ISO/IEC 18004, V1–V10, EC-M)
+         100 % offline & sandbox-sicher, rendert scharfes <svg>
+         ========================================================= */
+      const InlineQR = (() => {
+        // GF(256) Tabellen (Primitivpolynom 0x11D)
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x = x & 0x80 ? ((x << 1) ^ 0x11d) & 0xff : (x << 1) & 0xff;
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function gfMul(a, b) {
+          return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        function rsGenPoly(ecLen) {
+          let poly = [1];
+          for (let i = 0; i < ecLen; i++) {
+            const next = new Array(poly.length + 1).fill(0);
+            const factor = EXP[i];
+            for (let j = 0; j < poly.length; j++) {
+              next[j] ^= poly[j];
+              next[j + 1] ^= gfMul(poly[j], factor);
+            }
+            poly = next;
+          }
+          return poly;
+        }
+
+        function rsCompute(data, ecLen) {
+          const gen = rsGenPoly(ecLen);
+          const rem = new Uint8Array(ecLen);
+          for (let i = 0; i < data.length; i++) {
+            const factor = data[i] ^ rem[0];
+            for (let j = 0; j < ecLen - 1; j++) rem[j] = rem[j + 1];
+            rem[ecLen - 1] = 0;
+            if (factor !== 0) {
+              for (let j = 0; j < ecLen; j++) {
+                rem[j] ^= gfMul(gen[j + 1], factor);
+              }
+            }
+          }
+          return rem;
+        }
+
+        // Version 1..10 Spezifikationen für Error Correction Level M
+        // [version, dataBytes, ecPerBlock, [[blockCount, dataPerBlock], ...], alignPositions]
+        const VERSIONS_M = [
+          [1, 16, 10, [[1, 16]], []],
+          [2, 28, 16, [[1, 28]], [6, 18]],
+          [3, 44, 26, [[1, 44]], [6, 22]],
+          [4, 64, 18, [[2, 32]], [6, 26]],
+          [5, 86, 24, [[2, 43]], [6, 30]],
+          [6, 108, 16, [[4, 27]], [6, 34]],
+          [7, 124, 18, [[4, 31]], [6, 22, 38]],
+          [8, 154, 22, [[2, 38], [2, 39]], [6, 24, 42]],
+          [9, 182, 22, [[3, 36], [2, 37]], [6, 26, 46]],
+          [10, 216, 26, [[4, 43], [1, 44]], [6, 28, 50]]
+        ];
+
+        const VERSION_INFO = {
+          7: 0x07c94,
+          8: 0x085bc,
+          9: 0x09a99,
+          10: 0x0a4d3
+        };
+
+        function getFormatBitsM(mask) {
+          // EC-Level M = 00
+          const data = (0b00 << 3) | mask;
+          let rem = data << 10;
+          for (let i = 14; i >= 10; i--) {
+            if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+          }
+          return ((data << 10) | rem) ^ 0x5412;
+        }
+
+        function encodeBytes(text) {
+          const bytes = new TextEncoder().encode(text);
+          let spec = null;
+          for (const v of VERSIONS_M) {
+            const cciBytes = v[0] <= 9 ? 1 : 2;
+            const maxPayload = v[1] - cciBytes - 1; // 4-bit mode + cci + 4-bit term
+            if (bytes.length <= maxPayload) {
+              spec = v;
+              break;
+            }
+          }
+          if (!spec) {
+            // Fallback: auf maximale Version-10-Länge kürzen
+            spec = VERSIONS_M[VERSIONS_M.length - 1];
+          }
+          const [ver, totalDataBytes, ecPerBlock, blockGroups, alignPos] = spec;
+          const cciBits = ver <= 9 ? 8 : 16;
+          const maxBytes = totalDataBytes - (cciBits === 8 ? 2 : 3);
+          const payload = bytes.length > maxBytes ? bytes.slice(0, maxBytes) : bytes;
+
+          // Bitstream bauen
+          const bits = [];
+          const pushBits = (val, len) => {
+            for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+          };
+
+          pushBits(0b0100, 4); // Byte-Modus
+          pushBits(payload.length, cciBits);
+          for (let i = 0; i < payload.length; i++) pushBits(payload[i], 8);
+
+          const totalDataBits = totalDataBytes * 8;
+          const termLen = Math.min(4, totalDataBits - bits.length);
+          pushBits(0, termLen);
+          while (bits.length % 8 !== 0) bits.push(0);
+
+          const dataCodewords = new Uint8Array(totalDataBytes);
+          let byteIdx = 0;
+          for (let i = 0; i < bits.length; i += 8) {
+            let b = 0;
+            for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+            dataCodewords[byteIdx++] = b;
+          }
+          const padBytes = [0xec, 0x11];
+          let padIdx = 0;
+          while (byteIdx < totalDataBytes) {
+            dataCodewords[byteIdx++] = padBytes[padIdx++ % 2];
+          }
+
+          // Blöcke aufteilen & EC berechnen
+          const dataBlocks = [];
+          const ecBlocks = [];
+          let offset = 0;
+          for (const [count, len] of blockGroups) {
+            for (let i = 0; i < count; i++) {
+              const blk = dataCodewords.slice(offset, offset + len);
+              offset += len;
+              dataBlocks.push(blk);
+              ecBlocks.push(rsCompute(blk, ecPerBlock));
+            }
+          }
+
+          // Interleaving
+          const finalBytes = [];
+          const maxDataLen = Math.max(...dataBlocks.map((b) => b.length));
+          for (let i = 0; i < maxDataLen; i++) {
+            for (const blk of dataBlocks) {
+              if (i < blk.length) finalBytes.push(blk[i]);
+            }
+          }
+          for (let i = 0; i < ecPerBlock; i++) {
+            for (const ec of ecBlocks) {
+              finalBytes.push(ec[i]);
+            }
+          }
+
+          return { ver, size: ver * 4 + 17, alignPos, finalBytes };
+        }
+
+        function buildMatrix(text) {
+          const { ver, size, alignPos, finalBytes } = encodeBytes(text);
+          const modules = Array.from({ length: size }, () => new Uint8Array(size));
+          const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+          const setFunc = (r, c, val) => {
+            if (r >= 0 && r < size && c >= 0 && c < size) {
+              modules[r][c] = val ? 1 : 0;
+              isFunc[r][c] = 1;
+            }
+          };
+
+          // Finder Patterns + Separatoren
+          const drawFinder = (r0, c0) => {
+            for (let dr = -1; dr <= 7; dr++) {
+              for (let dc = -1; dc <= 7; dc++) {
+                const r = r0 + dr;
+                const c = c0 + dc;
+                if (r < 0 || r >= size || c < 0 || c >= size) continue;
+                const inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                const dark =
+                  inBox &&
+                  (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+                setFunc(r, c, dark);
+              }
+            }
+          };
+          drawFinder(0, 0);
+          drawFinder(0, size - 7);
+          drawFinder(size - 7, 0);
+
+          // Timing Patterns
+          for (let i = 8; i < size - 8; i++) {
+            setFunc(6, i, i % 2 === 0);
+            setFunc(i, 6, i % 2 === 0);
+          }
+
+          // Alignment Patterns
+          for (let i = 0; i < alignPos.length; i++) {
+            for (let j = 0; j < alignPos.length; j++) {
+              if (
+                (i === 0 && j === 0) ||
+                (i === 0 && j === alignPos.length - 1) ||
+                (i === alignPos.length - 1 && j === 0)
+              ) {
+                continue;
+              }
+              const cr = alignPos[i];
+              const cc = alignPos[j];
+              for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                  const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                  setFunc(cr + dr, cc + dc, dark);
+                }
+              }
+            }
+          }
+
+          // Dark Module & Format-Reserve
+          setFunc(size - 8, 8, 1);
+          for (let i = 0; i < 9; i++) {
+            if (i !== 6) {
+              setFunc(8, i, 0);
+              setFunc(i, 8, 0);
+            }
+          }
+          for (let i = 0; i < 8; i++) {
+            setFunc(8, size - 1 - i, 0);
+            setFunc(size - 1 - i, 8, 0);
+          }
+
+          // Version Information (für Version >= 7)
+          if (ver >= 7 && VERSION_INFO[ver]) {
+            const vBits = VERSION_INFO[ver];
+            for (let i = 0; i < 18; i++) {
+              const bit = (vBits >> i) & 1;
+              const r = Math.floor(i / 3);
+              const c = size - 11 + (i % 3);
+              setFunc(r, c, bit);
+              setFunc(c, r, bit);
+            }
+          }
+
+          // Datenbits im Zig-Zag einfügen
+          let bitIdx = 0;
+          const totalBits = finalBytes.length * 8;
+          let upward = true;
+          for (let right = size - 1; right >= 1; right -= 2) {
+            if (right === 6) right = 5;
+            for (let vert = 0; vert < size; vert++) {
+              const r = upward ? size - 1 - vert : vert;
+              for (let j = 0; j < 2; j++) {
+                const c = right - j;
+                if (!isFunc[r][c]) {
+                  let bit = 0;
+                  if (bitIdx < totalBits) {
+                    bit = (finalBytes[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+                    bitIdx++;
+                  }
+                  modules[r][c] = bit;
+                }
+              }
+            }
+            upward = !upward;
+          }
+
+          // Beste Maske (0..7) auswählen
+          const maskFns = [
+            (r, c) => (r + c) % 2 === 0,
+            (r, c) => r % 2 === 0,
+            (r, c) => c % 3 === 0,
+            (r, c) => (r + c) % 3 === 0,
+            (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+            (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+            (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+            (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+          ];
+
+          function applyMaskAndFormat(maskIdx) {
+            const m = modules.map((row) => Uint8Array.from(row));
+            const fn = maskFns[maskIdx];
+            for (let r = 0; r < size; r++) {
+              for (let c = 0; c < size; c++) {
+                if (!isFunc[r][c] && fn(r, c)) {
+                  m[r][c] ^= 1;
+                }
+              }
+            }
+            const fmt = getFormatBitsM(maskIdx);
+            for (let i = 0; i <= 5; i++) m[8][i] = (fmt >> (14 - i)) & 1;
+            m[8][7] = (fmt >> 8) & 1;
+            m[8][8] = (fmt >> 7) & 1;
+            m[7][8] = (fmt >> 6) & 1;
+            for (let i = 9; i < 15; i++) m[14 - i][8] = (fmt >> (14 - i)) & 1;
+            for (let i = 0; i < 8; i++) m[8][size - 1 - i] = (fmt >> i) & 1;
+            for (let i = 0; i < 7; i++) m[size - 7 + i][8] = (fmt >> (14 - i)) & 1;
+            return m;
+          }
+
+          function penaltyScore(m) {
+            let score = 0;
+            // Regel 1: Reihen/Spalten gleicher Farbe
+            for (let r = 0; r < size; r++) {
+              let run = 1;
+              for (let c = 1; c < size; c++) {
+                if (m[r][c] === m[r][c - 1]) run++;
+                else {
+                  if (run >= 5) score += 3 + (run - 5);
+                  run = 1;
+                }
+              }
+              if (run >= 5) score += 3 + (run - 5);
+            }
+            for (let c = 0; c < size; c++) {
+              let run = 1;
+              for (let r = 1; r < size; r++) {
+                if (m[r][c] === m[r - 1][c]) run++;
+                else {
+                  if (run >= 5) score += 3 + (run - 5);
+                  run = 1;
+                }
+              }
+              if (run >= 5) score += 3 + (run - 5);
+            }
+            // Regel 2: 2x2 Blöcke
+            for (let r = 0; r < size - 1; r++) {
+              for (let c = 0; c < size - 1; c++) {
+                const v = m[r][c];
+                if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) score += 3;
+              }
+            }
+            return score;
+          }
+
+          let bestMask = 0;
+          let bestMatrix = null;
+          let bestScore = Infinity;
+          for (let i = 0; i < 8; i++) {
+            const cand = applyMaskAndFormat(i);
+            const sc = penaltyScore(cand);
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestMask = i;
+              bestMatrix = cand;
+            }
+          }
+          return bestMatrix;
+        }
+
+        function toSvg(text) {
+          const matrix = buildMatrix(text);
+          const n = matrix.length;
+          const quiet = 4;
+          const total = n + quiet * 2;
+          let d = "";
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              if (matrix[r][c]) {
+                d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+              }
+            }
+          }
+          return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="244" height="244" shape-rendering="crispEdges" role="img" aria-label="QR-Code zum Beitreten"><rect width="100%" height="100%" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+        }
+
+        return { toSvg };
+      })();
+
+      function isRestrictedPreviewEnv() {
+        try {
+          const href = window.location.href || "";
+          const proto = window.location.protocol || "";
+          if (proto === "about:" || proto === "blob:" || proto === "data:" || href.includes("googleusercontent.com")) {
+            return true;
+          }
+          return false;
+        } catch (e) {
+          return true;
+        }
+      }
+
+      /* =========================================================
+         2. URL-PARAMETER PRÜFEN (HOST vs. SMARTPHONE-CLIENT)
+         ========================================================= */
+      const urlParams = new URLSearchParams(window.location.search);
+      const joinCodeParam = (urlParams.get("join") || "").trim().toUpperCase();
+
+      if (joinCodeParam) {
+        initClientApp(joinCodeParam);
+      } else {
+        initHostApp();
+      }
+
+      /* =========================================================
+         3. HOST-APP (BEAMER / LAPTOP + ADMIN-BEREICH)
+         ========================================================= */
+      function initHostApp() {
+        document.getElementById("host-app").classList.remove("hidden");
+        document.getElementById("host-app").classList.add("flex");
+
+        // Zustand laden oder initialisieren
+        const state = {
+          teams: [
+            { name: "Team 1", color: TEAM_COLORS[0] },
+            { name: "Team 2", color: TEAM_COLORS[1] }
+          ],
+          participants: [], // { id, name, age, gender: 'm'|'w', teamIdx }
+          settings: {
+            showTeamOnPhone: true,
+            showTeamsPublicly: false
+          },
+          adminPassword: DEFAULT_PASSWORD,
+          passwordChanged: false,
+          adminUnlocked: false,
+          roomCode: "",
+          peer: null,
+          connections: new Map() // peerId -> { conn, participantId }
+        };
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.teams) && parsed.teams.length >= 2 && parsed.teams.length <= 8) {
+              state.teams = parsed.teams.map((t, i) => ({
+                name: String(t.name || `Team ${i + 1}`),
+                color: t.color || TEAM_COLORS[i % TEAM_COLORS.length]
+              }));
+            }
+            if (Array.isArray(parsed.participants)) {
+              state.participants = parsed.participants.map((p) => ({
+                id: String(p.id || generateId()),
+                name: String(p.name || "Unbekannt"),
+                age: Math.max(4, Math.min(110, parseInt(p.age, 10) || 18)),
+                gender: p.gender === "w" ? "w" : "m",
+                teamIdx: Math.max(0, Math.min(state.teams.length - 1, parseInt(p.teamIdx, 10) || 0))
+              }));
+            }
+            if (parsed.settings && typeof parsed.settings === "object") {
+              state.settings.showTeamOnPhone = parsed.settings.showTeamOnPhone !== false;
+              state.settings.showTeamsPublicly = parsed.settings.showTeamsPublicly === true;
+            }
+            if (typeof parsed.adminPassword === "string" && parsed.adminPassword.length >= 4) {
+              state.adminPassword = parsed.adminPassword;
+            }
+            state.passwordChanged = parsed.passwordChanged === true;
+          } catch (e) {
+            console.error("Fehler beim Laden aus localStorage:", e);
+          }
+        }
+
+        function saveState() {
+          try {
+            const toSave = {
+              teams: state.teams,
+              participants: state.participants,
+              settings: state.settings,
+              adminPassword: state.adminPassword,
+              passwordChanged: state.passwordChanged
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+          } catch (e) {
+            console.error("Fehler beim Speichern in localStorage:", e);
+          }
+        }
+
+        /* ---------------------------------------------------------
+           ALGORITHMUS FÜR GERECHTE AUTOMATISCHE AUFTEILUNG
+           --------------------------------------------------------- */
+        function assignSingleParticipantFairly(age, gender) {
+          const teamCount = state.teams.length;
+          const allAges = state.participants.map((p) => p.age).concat([age]);
+          const overallAvgAge = allAges.reduce((sum, a) => sum + a, 0) / allAges.length;
+
+          let bestTeamIdx = 0;
+          let bestScore = Infinity;
+
+          for (let t = 0; t < teamCount; t++) {
+            const members = state.participants.filter((p) => p.teamIdx === t);
+            const teamSize = members.length;
+            const sameGenderCount = members.filter((p) => p.gender === gender).length;
+
+            const newTeamAgeSum = members.reduce((sum, p) => sum + p.age, 0) + age;
+            const newTeamAvgAge = newTeamAgeSum / (teamSize + 1);
+            const ageAvgDiff = Math.abs(newTeamAvgAge - overallAvgAge);
+
+            const similarAgeCount = members.filter((p) => Math.abs(p.age - age) <= 2).length;
+
+            const score =
+              teamSize * 10000 +
+              sameGenderCount * 500 +
+              ageAvgDiff * 20 +
+              similarAgeCount * 15 +
+              Math.random();
+
+            if (score < bestScore) {
+              bestScore = score;
+              bestTeamIdx = t;
+            }
+          }
+
+          return bestTeamIdx;
+        }
+
+        function rebalanceAllTeams() {
+          const teamCount = state.teams.length;
+          if (state.participants.length === 0) {
+            showToast("Noch keine Teilnehmer zum Ausbalancieren vorhanden.");
+            return;
+          }
+
+          // Nach Geschlecht trennen & absteigend nach Alter sortieren
+          const males = state.participants
+            .filter((p) => p.gender === "m")
+            .sort((a, b) => b.age - a.age);
+          const females = state.participants
+            .filter((p) => p.gender === "w")
+            .sort((a, b) => b.age - a.age);
+
+          // 1. Männlich per Snake-Draft (0..N-1, N-1..0, ...)
+          males.forEach((p, idx) => {
+            const round = Math.floor(idx / teamCount);
+            const pos = idx % teamCount;
+            p.teamIdx = round % 2 === 0 ? pos : teamCount - 1 - pos;
+          });
+
+          // 2. Weiblich in umgekehrter Startrichtung, fortlaufend ab der letzten Position
+          // Dadurch bleiben Gesamtgröße, m/w-Quote und Durchschnittsalter maximal ausgeglichen
+          const offset = males.length % teamCount;
+          const startRound = Math.floor(males.length / teamCount);
+
+          females.forEach((p, idx) => {
+            const totalIdx = males.length + idx;
+            const round = Math.floor(totalIdx / teamCount);
+            const pos = totalIdx % teamCount;
+            // Umgekehrte Richtung für optimale Alters- & Größenbalance
+            p.teamIdx = round % 2 === 0 ? teamCount - 1 - pos : pos;
+          });
+
+          // Falls offset > 0 war, feinjustieren wir nur, wenn nötig:
+          // Prüfe, ob durch den Richtungswechsel ein Team > 1 Person größer ist
+          const counts = new Array(teamCount).fill(0);
+          state.participants.forEach((p) => counts[p.teamIdx]++);
+          const maxC = Math.max(...counts);
+          const minC = Math.min(...counts);
+          if (maxC - minC > 1) {
+            // Reiner versetzter Snake-Draft für perfekte ±1-Größe
+            const combinedOrder = [...males, ...females];
+            combinedOrder.forEach((p, idx) => {
+              const round = Math.floor(idx / teamCount);
+              const pos = idx % teamCount;
+              p.teamIdx = round % 2 === 0 ? pos : teamCount - 1 - pos;
+            });
+          }
+
+          saveState();
+          renderHostUI();
+          broadcastAllAssignments();
+          showToast("⚖️ Alle Teams optimal neu ausbalanciert!", "success");
+        }
+
+        function addParticipant({ id, name, age, gender }) {
+          const cleanName = String(name || "").trim().slice(0, 28);
+          const cleanAge = Math.max(4, Math.min(110, parseInt(age, 10) || 18));
+          const cleanGender = gender === "w" ? "w" : "m";
+          const pid = id || generateId();
+
+          // Prüfen, ob Teilnehmer-ID schon existiert (z. B. nach Reload am Handy)
+          const existing = state.participants.find((p) => p.id === pid);
+          if (existing) {
+            existing.name = cleanName || existing.name;
+            existing.age = cleanAge;
+            existing.gender = cleanGender;
+            saveState();
+            renderHostUI();
+            return existing;
+          }
+
+          const teamIdx = assignSingleParticipantFairly(cleanAge, cleanGender);
+          const person = {
+            id: pid,
+            name: cleanName,
+            age: cleanAge,
+            gender: cleanGender,
+            teamIdx
+          };
+          state.participants.push(person);
+          saveState();
+          renderHostUI();
+          return person;
+        }
+
+        /* ---------------------------------------------------------
+           PEERJS HOST-VERBINDUNG & QR-CODE
+           --------------------------------------------------------- */
+        function getJoinUrl(code) {
+          const base = window.location.href.split("?")[0].split("#")[0];
+          return `${base}?join=${encodeURIComponent(code)}`;
+        }
+
+        function renderQrCode(code) {
+          const qrBox = document.getElementById("qr-code-box");
+          const url = getJoinUrl(code);
+          try {
+            qrBox.innerHTML = InlineQR.toSvg(url);
+          } catch (e) {
+            console.error("QR-Code Fehler:", e);
+            qrBox.innerHTML = `<div class="text-xs text-slate-800 break-all p-2">${escapeHtml(url)}</div>`;
+          }
+        }
+
+        function sendAssignmentToConn(conn, participantId) {
+          if (!conn || !conn.open) return;
+          const person = state.participants.find((p) => p.id === participantId);
+          if (!person) {
+            try {
+              conn.send({ type: "REMOVED" });
+            } catch (e) {}
+            return;
+          }
+          const team = state.teams[person.teamIdx] || state.teams[0];
+          try {
+            conn.send({
+              type: "ASSIGNMENT",
+              participantId: person.id,
+              name: person.name,
+              showTeamOnPhone: state.settings.showTeamOnPhone,
+              teamName: team.name,
+              teamColor: team.color
+            });
+          } catch (e) {}
+        }
+
+        function broadcastAllAssignments() {
+          state.connections.forEach((info) => {
+            if (info.participantId) {
+              sendAssignmentToConn(info.conn, info.participantId);
+            }
+          });
+        }
+
+        function startHostPeer() {
+          if (state.peer) {
+            try { state.peer.destroy(); } catch (e) {}
+            state.peer = null;
+          }
+          state.connections.clear();
+
+          // 1. Raumcode & QR-Code SOFORT rendern (noch VOR PeerJS!)
+          state.roomCode = generateRoomCode();
+          document.getElementById("header-room-code").textContent = state.roomCode;
+          document.getElementById("public-room-code").textContent = state.roomCode;
+          renderQrCode(state.roomCode);
+
+          const statusBadge = document.getElementById("public-conn-status");
+          const dot = document.getElementById("header-conn-dot");
+
+          // 2. Sandbox-/Vorschau-Schutz: kein SecurityError durch blockierte WebSockets
+          if (isRestrictedPreviewEnv()) {
+            statusBadge.textContent = "ℹ️ Vorschau-Modus (Live-Handy-Sync auf GitHub Pages / eigenem Server aktiv)";
+            statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-950/60 border border-sky-500/30 text-xs font-bold text-sky-300 mb-3";
+            dot.className = "w-2 h-2 rounded-full bg-sky-400";
+            return;
+          }
+
+          statusBadge.textContent = "⏳ Verbinde mit Online-Server...";
+          statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/70 border border-white/10 text-xs font-bold text-amber-300 mb-3";
+          dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+
+          let attempts = 0;
+          const waitPeer = setInterval(() => {
+            attempts++;
+            if (typeof Peer === "undefined") {
+              if (attempts > 40) {
+                clearInterval(waitPeer);
+                statusBadge.textContent = "ℹ️ Offline-Modus (QR-Code sichtbar – Live-Sync benötigt Internet)";
+                statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/70 border border-white/15 text-xs font-bold text-slate-300 mb-3";
+                dot.className = "w-2 h-2 rounded-full bg-slate-400";
+              }
+              return;
+            }
+            clearInterval(waitPeer);
+
+            try {
+              const peer = new Peer("fairteam-" + state.roomCode);
+              state.peer = peer;
+
+              peer.on("open", () => {
+                statusBadge.textContent = "✅ Online – Bereit zum Scannen";
+                statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-xs font-bold text-emerald-300 mb-3";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+              });
+
+              peer.on("connection", (conn) => {
+                state.connections.set(conn.peer, { conn, participantId: null });
+
+                conn.on("data", (msg) => {
+                  if (!msg || typeof msg !== "object") return;
+
+                  if (msg.type === "REGISTER") {
+                    const person = addParticipant({
+                      id: msg.participantId || generateId(),
+                      name: msg.name,
+                      age: msg.age,
+                      gender: msg.gender
+                    });
+                    state.connections.set(conn.peer, { conn, participantId: person.id });
+                    sendAssignmentToConn(conn, person.id);
+                    showToast(`${person.name} wurde eingeteilt!`, "success");
+                  } else if (msg.type === "SYNC_ME" && msg.participantId) {
+                    const existing = state.participants.find((p) => p.id === msg.participantId);
+                    if (existing) {
+                      state.connections.set(conn.peer, { conn, participantId: existing.id });
+                      sendAssignmentToConn(conn, existing.id);
+                    } else {
+                      try { conn.send({ type: "NOT_FOUND" }); } catch (e) {}
+                    }
+                  }
+                });
+
+                conn.on("close", () => {
+                  state.connections.delete(conn.peer);
+                });
+              });
+
+              peer.on("error", (err) => {
+                statusBadge.textContent = "ℹ️ Vorschau-Modus (Live-Handy-Sync auf GitHub Pages / eigenem Server aktiv)";
+                statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-950/60 border border-sky-500/30 text-xs font-bold text-sky-300 mb-3";
+                dot.className = "w-2 h-2 rounded-full bg-sky-400";
+                console.warn("PeerJS Hinweis:", err);
+              });
+            } catch (e) {
+              statusBadge.textContent = "ℹ️ Vorschau-Modus (Live-Handy-Sync auf GitHub Pages / eigenem Server aktiv)";
+              statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-950/60 border border-sky-500/30 text-xs font-bold text-sky-300 mb-3";
+              dot.className = "w-2 h-2 rounded-full bg-sky-400";
+            }
+          }, 120);
+        }
+
+        /* ---------------------------------------------------------
+           HOST UI-RENDERING
+           --------------------------------------------------------- */
+        function buildTeamCardHtml(team, idx, isAdmin) {
+          const members = state.participants.filter((p) => p.teamIdx === idx);
+          const count = members.length;
+          const mCount = members.filter((p) => p.gender === "m").length;
+          const wCount = members.filter((p) => p.gender === "w").length;
+          const avgAge = count > 0
+            ? (members.reduce((sum, p) => sum + p.age, 0) / count).toFixed(1)
+            : "–";
+
+          const headerTitleHtml = isAdmin
+            ? `<input type="text" data-team-name="${idx}" value="${escapeHtml(team.name)}" maxlength="24"
+                      class="bg-transparent border-b border-transparent hover:border-white/25 focus:border-sky-400 focus:outline-none font-black text-lg text-white w-full min-w-0 transition" />`
+            : `<h3 class="font-black text-xl text-white truncate">${escapeHtml(team.name)}</h3>`;
+
+          const membersHtml = count === 0
+            ? `<div class="text-xs text-slate-500 italic py-4 text-center">Noch keine Mitglieder</div>`
+            : members
+                .map((p) => {
+                  const genderBadge = p.gender === "m"
+                    ? `<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold">♂</span>`
+                    : `<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-pink-500/20 text-pink-300 text-xs font-bold">♀</span>`;
+
+                  if (!isAdmin) {
+                    return `
+                      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/60 border border-white/5">
+                        <span class="font-semibold text-sm text-slate-100 truncate">${escapeHtml(p.name)}</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <span class="text-xs font-semibold text-slate-400">${p.age} J.</span>
+                          ${genderBadge}
+                        </div>
+                      </div>
+                    `;
+                  }
+
+                  const teamOptions = state.teams
+                    .map((tOpt, tIdx) => `<option value="${tIdx}" ${tIdx === idx ? "selected" : ""}>${escapeHtml(tOpt.name)}</option>`)
+                    .join("");
+
+                  return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-900/70 border border-white/5 hover:border-white/15 transition">
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${genderBadge}
+                        <span class="font-semibold text-sm text-slate-100 truncate">${escapeHtml(p.name)}</span>
+                        <span class="text-xs font-medium text-slate-400 shrink-0">${p.age} J.</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <select data-move-person="${p.id}"
+                                title="In anderes Team verschieben"
+                                class="bg-slate-800 border border-white/10 rounded-lg text-[11px] font-bold text-slate-200 px-1.5 py-1 focus:outline-none focus:border-sky-400 max-w-[90px]">
+                          ${teamOptions}
+                        </select>
+                        <button type="button" data-remove-person="${p.id}"
+                                title="Entfernen"
+                                class="w-6 h-6 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 text-rose-300 font-bold text-xs flex items-center justify-center transition">
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("");
+
+          return `
+            <div class="glass rounded-2xl overflow-hidden flex flex-col shadow-xl" style="border-top: 4px solid ${team.color};">
+              <div class="p-4 border-b border-white/10 bg-slate-900/40 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="w-3 h-3 rounded-full shrink-0" style="background:${team.color}; box-shadow:0 0 10px ${team.color};"></span>
+                    ${headerTitleHtml}
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-slate-800 text-white shrink-0">${count}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-400">
+                  <span>Ø Alter: <strong class="text-slate-200">${avgAge}</strong></span>
+                  <span><span class="text-sky-300">♂ ${mCount}</span> / <span class="text-pink-300">♀ ${wCount}</span></span>
+                </div>
+              </div>
+              <div class="p-3 flex flex-col gap-1.5 flex-1">
+                ${membersHtml}
+              </div>
+            </div>
+          `;
+        }
+
+        function renderHostUI() {
+          const total = state.participants.length;
+          document.getElementById("header-participant-count").textContent = String(total);
+          document.getElementById("public-participant-count").textContent = String(total);
+          document.getElementById("public-team-count").textContent = String(state.teams.length);
+          document.getElementById("admin-team-count").textContent = String(state.teams.length);
+
+          // Toggles synchronisieren
+          document.getElementById("toggle-show-on-phone").checked = state.settings.showTeamOnPhone;
+          document.getElementById("toggle-public-beamer").checked = state.settings.showTeamsPublicly;
+
+          // Header Admin-Button
+          const headerAdminBtn = document.getElementById("btn-header-admin");
+          const publicAdminBtn = document.getElementById("btn-public-admin-login");
+          const adminSection = document.getElementById("admin-section");
+          const publicTeamsSection = document.getElementById("public-teams-section");
+
+          if (state.adminUnlocked) {
+            headerAdminBtn.textContent = "🔓 Admin-Modus aktiv (Sperren)";
+            headerAdminBtn.className = "inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-500/20 transition active:scale-95";
+            publicAdminBtn.classList.add("hidden");
+            adminSection.classList.remove("hidden");
+            adminSection.classList.add("flex");
+            publicTeamsSection.classList.add("hidden");
+            publicTeamsSection.classList.remove("flex");
+
+            // Admin-Grid rendern
+            const adminGrid = document.getElementById("admin-teams-grid");
+            adminGrid.innerHTML = state.teams.map((t, idx) => buildTeamCardHtml(t, idx, true)).join("");
+          } else {
+            headerAdminBtn.textContent = "🔐 Admin-Login";
+            headerAdminBtn.className = "inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-500/20 transition active:scale-95";
+            publicAdminBtn.classList.remove("hidden");
+            adminSection.classList.add("hidden");
+            adminSection.classList.remove("flex");
+
+            if (state.settings.showTeamsPublicly) {
+              publicTeamsSection.classList.remove("hidden");
+              publicTeamsSection.classList.add("flex");
+              const pubGrid = document.getElementById("public-teams-grid");
+              pubGrid.innerHTML = state.teams.map((t, idx) => buildTeamCardHtml(t, idx, false)).join("");
+            } else {
+              publicTeamsSection.classList.add("hidden");
+              publicTeamsSection.classList.remove("flex");
+            }
+          }
+        }
+
+        /* ---------------------------------------------------------
+           MODALS & EVENT-LISTENER
+           --------------------------------------------------------- */
+        function openModal(id) {
+          document.getElementById(id).classList.remove("hidden");
+        }
+        function closeModal(id) {
+          document.getElementById(id).classList.add("hidden");
+        }
+
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+          btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+        });
+
+        // Admin-Login öffnen / sperren
+        function handleAdminButton() {
+          if (state.adminUnlocked) {
+            state.adminUnlocked = false;
+            renderHostUI();
+            showToast("Admin-Bereich gesperrt.");
+          } else {
+            document.getElementById("input-admin-password").value = "";
+            document.getElementById("login-error-msg").classList.add("hidden");
+            document.getElementById("login-default-hint").classList.toggle("hidden", state.passwordChanged);
+            openModal("modal-login");
+            setTimeout(() => document.getElementById("input-admin-password").focus(), 60);
+          }
+        }
+
+        document.getElementById("btn-header-admin").addEventListener("click", handleAdminButton);
+        document.getElementById("btn-public-admin-login").addEventListener("click", handleAdminButton);
+        document.getElementById("btn-admin-lock").addEventListener("click", () => {
+          state.adminUnlocked = false;
+          renderHostUI();
+          showToast("Admin-Bereich gesperrt.");
+        });
+
+        document.getElementById("form-admin-login").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const val = document.getElementById("input-admin-password").value;
+          if (val === state.adminPassword) {
+            state.adminUnlocked = true;
+            closeModal("modal-login");
+            renderHostUI();
+            showToast("Admin-Modus entsperrt!", "success");
+          } else {
+            document.getElementById("login-error-msg").classList.remove("hidden");
+          }
+        });
+
+        // Passwort ändern
+        document.getElementById("btn-change-password").addEventListener("click", () => {
+          document.getElementById("input-new-password").value = "";
+          openModal("modal-password");
+        });
+
+        document.getElementById("form-change-password").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const newPw = document.getElementById("input-new-password").value.trim();
+          if (newPw.length < 4) return;
+          state.adminPassword = newPw;
+          state.passwordChanged = true;
+          saveState();
+          closeModal("modal-password");
+          showToast("🔑 Admin-Passwort erfolgreich geändert!", "success");
+        });
+
+        // Link kopieren & Neuer Raum
+        document.getElementById("btn-copy-link").addEventListener("click", () => {
+          copyTextToClipboard(getJoinUrl(state.roomCode), "Beitritts-Link kopiert!");
+        });
+
+        document.getElementById("btn-new-room").addEventListener("click", () => {
+          startHostPeer();
+          showToast("Neuer Raumcode erstellt!");
+        });
+
+        // Direkt eintragen / Manuell hinzufügen
+        let selectedAddGender = null;
+        let addModeIsDirect = true;
+
+        function openAddPersonModal(isDirect) {
+          addModeIsDirect = isDirect;
+          selectedAddGender = null;
+          document.getElementById("modal-add-title").textContent = isDirect
+            ? "📱 Direkt eintragen (ohne Handy)"
+            : "➕ Teilnehmer manuell hinzufügen";
+          document.getElementById("add-name").value = "";
+          document.getElementById("add-age").value = "";
+          document.getElementById("add-person-error").classList.add("hidden");
+          document.getElementById("form-add-person").classList.remove("hidden");
+          document.getElementById("direct-join-result").classList.add("hidden");
+          document.querySelectorAll(".add-gender-btn").forEach((b) => {
+            b.className = "add-gender-btn py-3.5 rounded-xl border-2 border-white/15 bg-slate-900/70 text-slate-200 font-bold text-base transition";
+          });
+          openModal("modal-add-person");
+          setTimeout(() => document.getElementById("add-name").focus(), 60);
+        }
+
+        document.getElementById("btn-direct-join").addEventListener("click", () => openAddPersonModal(true));
+        document.getElementById("btn-add-manual").addEventListener("click", () => openAddPersonModal(false));
+
+        document.querySelectorAll(".add-gender-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedAddGender = btn.dataset.addGender;
+            document.getElementById("add-person-error").classList.add("hidden");
+            document.querySelectorAll(".add-gender-btn").forEach((b) => {
+              const isSel = b.dataset.addGender === selectedAddGender;
+              if (isSel && selectedAddGender === "m") {
+                b.className = "add-gender-btn py-3.5 rounded-xl border-2 border-sky-400 bg-sky-500/25 text-white font-bold text-base transition shadow-lg shadow-sky-500/20";
+              } else if (isSel && selectedAddGender === "w") {
+                b.className = "add-gender-btn py-3.5 rounded-xl border-2 border-pink-400 bg-pink-500/25 text-white font-bold text-base transition shadow-lg shadow-pink-500/20";
+              } else {
+                b.className = "add-gender-btn py-3.5 rounded-xl border-2 border-white/15 bg-slate-900/70 text-slate-400 font-bold text-base transition";
+              }
+            });
+          });
+        });
+
+        document.getElementById("form-add-person").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!selectedAddGender) {
+            document.getElementById("add-person-error").classList.remove("hidden");
+            return;
+          }
+          const name = document.getElementById("add-name").value.trim();
+          const age = parseInt(document.getElementById("add-age").value, 10);
+          if (!name || isNaN(age) || age < 4 || age > 110) return;
+
+          const person = addParticipant({ name, age, gender: selectedAddGender });
+          const team = state.teams[person.teamIdx];
+
+          if (addModeIsDirect) {
+            document.getElementById("form-add-person").classList.add("hidden");
+            const resBox = document.getElementById("direct-join-result");
+            resBox.classList.remove("hidden");
+            resBox.classList.add("flex");
+
+            if (state.settings.showTeamOnPhone) {
+              resBox.innerHTML = `
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl" style="background:${team.color}25; border:2px solid ${team.color};">🎉</div>
+                <div class="text-sm font-bold text-slate-400">${escapeHtml(person.name)}, du bist in:</div>
+                <div class="text-3xl font-black" style="color:${team.color};">${escapeHtml(team.name)}</div>
+                <button type="button" id="btn-direct-next" class="mt-2 w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm">
+                  Nächste Person eintragen
+                </button>
+              `;
+            } else {
+              resBox.innerHTML = `
+                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-3xl">✅</div>
+                <div class="text-xl font-black text-white">Du bist angemeldet, ${escapeHtml(person.name)}!</div>
+                <div class="text-sm text-slate-300">Die Teams werden gleich bekanntgegeben.</div>
+                <button type="button" id="btn-direct-next" class="mt-2 w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm">
+                  Nächste Person eintragen
+                </button>
+              `;
+            }
+            document.getElementById("btn-direct-next").addEventListener("click", () => openAddPersonModal(true));
+          } else {
+            closeModal("modal-add-person");
+            showToast(`${person.name} → ${team.name} zugeteilt!`, "success");
+          }
+        });
+
+        // Team-Anzahl +/-
+        document.getElementById("btn-teams-plus").addEventListener("click", () => {
+          if (state.teams.length >= 8) {
+            showToast("Maximal 8 Teams möglich.");
+            return;
+          }
+          const idx = state.teams.length;
+          state.teams.push({ name: `Team ${idx + 1}`, color: TEAM_COLORS[idx % TEAM_COLORS.length] });
+          saveState();
+          renderHostUI();
+          showToast(`Team ${idx + 1} hinzugefügt!`);
+        });
+
+        document.getElementById("btn-teams-minus").addEventListener("click", () => {
+          if (state.teams.length <= 2) {
+            showToast("Mindestens 2 Teams erforderlich.");
+            return;
+          }
+          const removedIdx = state.teams.length - 1;
+          state.teams.pop();
+          // Mitglieder aus dem entfernten Team fair neu zuweisen
+          const orphans = state.participants.filter((p) => p.teamIdx >= state.teams.length);
+          state.participants = state.participants.filter((p) => p.teamIdx < state.teams.length);
+          orphans.forEach((p) => {
+            p.teamIdx = assignSingleParticipantFairly(p.age, p.gender);
+            state.participants.push(p);
+          });
+          saveState();
+          renderHostUI();
+          broadcastAllAssignments();
+          showToast(`Team ${removedIdx + 1} entfernt & Mitglieder neu verteilt.`);
+        });
+
+        // Toggles
+        document.getElementById("toggle-show-on-phone").addEventListener("change", (e) => {
+          state.settings.showTeamOnPhone = e.target.checked;
+          saveState();
+          broadcastAllAssignments();
+          showToast(
+            state.settings.showTeamOnPhone
+              ? "Teams werden jetzt auf den Handys angezeigt!"
+              : "Teams auf den Handys verborgen."
+          );
+        });
+
+        document.getElementById("toggle-public-beamer").addEventListener("change", (e) => {
+          state.settings.showTeamsPublicly = e.target.checked;
+          saveState();
+          renderHostUI();
+        });
+
+        // Aktionsleiste
+        document.getElementById("btn-rebalance").addEventListener("click", rebalanceAllTeams);
+
+        document.getElementById("btn-add-demo").addEventListener("click", () => {
+          const demoPeople = [
+            { name: "Lukas", age: 16, gender: "m" },
+            { name: "Mia", age: 15, gender: "w" },
+            { name: "Jonas", age: 21, gender: "m" },
+            { name: "Hannah", age: 19, gender: "w" },
+            { name: "Noah", age: 14, gender: "m" },
+            { name: "Lea", age: 23, gender: "w" },
+            { name: "Tim", age: 18, gender: "m" },
+            { name: "Sofia", age: 17, gender: "w" }
+          ];
+          demoPeople.forEach((d) => addParticipant(d));
+          showToast("✨ 8 Demo-Teilnehmer fair zugeteilt!", "success");
+        });
+
+        document.getElementById("btn-copy-teams").addEventListener("click", () => {
+          const lines = state.teams.map((t, idx) => {
+            const members = state.participants.filter((p) => p.teamIdx === idx);
+            const avg = members.length
+              ? (members.reduce((s, p) => s + p.age, 0) / members.length).toFixed(1)
+              : "–";
+            const m = members.filter((p) => p.gender === "m").length;
+            const w = members.filter((p) => p.gender === "w").length;
+            const list = members.length
+              ? members.map((p) => `  • ${p.name} (${p.age} J., ${p.gender === "m" ? "♂" : "♀"})`).join("\n")
+              : "  (leer)";
+            return `${t.name} [${members.length} Pers. | Ø ${avg} J. | ♂ ${m} / ♀ ${w}]\n${list}`;
+          });
+          copyTextToClipboard(lines.join("\n\n"), "Teams als Text kopiert!");
+        });
+
+        document.getElementById("btn-clear-all").addEventListener("click", () => {
+          if (state.participants.length === 0) {
+            showToast("Keine Teilnehmer vorhanden.");
+            return;
+          }
+          openModal("modal-confirm");
+        });
+
+        document.getElementById("btn-confirm-clear").addEventListener("click", () => {
+          state.participants = [];
+          saveState();
+          renderHostUI();
+          broadcastAllAssignments();
+          closeModal("modal-confirm");
+          showToast("Alle Teilnehmer wurden gelöscht.", "success");
+        });
+
+        // Event-Delegation im Admin-Grid (Teamname ändern, Person verschieben, Person entfernen)
+        const adminGrid = document.getElementById("admin-teams-grid");
+
+        adminGrid.addEventListener("input", (e) => {
+          const inp = e.target.closest("[data-team-name]");
+          if (!inp) return;
+          const idx = parseInt(inp.dataset.teamName, 10);
+          if (state.teams[idx]) {
+            state.teams[idx].name = inp.value.trim() || `Team ${idx + 1}`;
+            saveState();
+            broadcastAllAssignments();
+          }
+        });
+
+        adminGrid.addEventListener("change", (e) => {
+          const sel = e.target.closest("[data-move-person]");
+          if (!sel) return;
+          const pid = sel.dataset.movePerson;
+          const newTeamIdx = parseInt(sel.value, 10);
+          const person = state.participants.find((p) => p.id === pid);
+          if (person && state.teams[newTeamIdx]) {
+            person.teamIdx = newTeamIdx;
+            saveState();
+            renderHostUI();
+            broadcastAllAssignments();
+            showToast(`${person.name} → ${state.teams[newTeamIdx].name} verschoben.`);
+          }
+        });
+
+        adminGrid.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-remove-person]");
+          if (!btn) return;
+          const pid = btn.dataset.removePerson;
+          const person = state.participants.find((p) => p.id === pid);
+          state.participants = state.participants.filter((p) => p.id !== pid);
+          saveState();
+          renderHostUI();
+          broadcastAllAssignments();
+          if (person) showToast(`${person.name} entfernt.`);
+        });
+
+        // Initialisierung
+        loadState();
+        renderHostUI();
+        startHostPeer();
+      }
+
+      /* =========================================================
+         4. SMARTPHONE-CLIENT-APP (?join=CODE)
+         ========================================================= */
+      function initClientApp(roomCode) {
+        const clientRoot = document.getElementById("client-app");
+        clientRoot.classList.remove("hidden");
+        clientRoot.classList.add("flex");
+
+        const clientStorageKey = "fairteam_client_" + roomCode;
+
+        const cState = {
+          status: "connecting", // 'connecting' | 'form' | 'assigned' | 'error'
+          errorMsg: "",
+          conn: null,
+          peer: null,
+          participantId: null,
+          name: "",
+          age: "",
+          gender: null, // 'm' | 'w'
+          assignment: null // { name, showTeamOnPhone, teamName, teamColor }
+        };
+
+        // Gespeicherte ID für diesen Raum laden (für Reload-Persistenz)
+        try {
+          const saved = JSON.parse(localStorage.getItem(clientStorageKey) || "null");
+          if (saved && saved.participantId) {
+            cState.participantId = saved.participantId;
+            cState.name = saved.name || "";
+          }
+        } catch (e) {}
+
+        function renderClient() {
+          if (cState.status === "connecting") {
+            clientRoot.innerHTML = `
+              <div class="glass rounded-3xl p-8 w-full text-center flex flex-col items-center gap-4 shadow-2xl">
+                <div class="w-12 h-12 rounded-full border-4 border-sky-500/30 border-t-sky-400 animate-spin"></div>
+                <h1 class="text-xl font-black text-white">Verbinde mit Raum ${escapeHtml(roomCode)}...</h1>
+                <p class="text-sm text-slate-400">Bitte einen Moment Geduld.</p>
+              </div>
+            `;
+            return;
+          }
+
+          if (cState.status === "error") {
+            clientRoot.innerHTML = `
+              <div class="glass rounded-3xl p-8 w-full text-center flex flex-col items-center gap-4 shadow-2xl border-rose-500/30">
+                <div class="text-4xl">📡</div>
+                <h1 class="text-xl font-black text-white">Verbindung fehlgeschlagen</h1>
+                <p class="text-sm text-slate-300">${escapeHtml(cState.errorMsg || "Der Raum konnte nicht erreicht werden. Ist der Bildschirm noch geöffnet?")}</p>
+                <button id="btn-client-retry" type="button"
+                        class="w-full py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold shadow-lg transition active:scale-95">
+                  🔄 Erneut verbinden
+                </button>
+              </div>
+            `;
+            document.getElementById("btn-client-retry").addEventListener("click", connectToHost);
+            return;
+          }
+
+          if (cState.status === "assigned" && cState.assignment) {
+            const a = cState.assignment;
+            if (a.showTeamOnPhone) {
+              clientRoot.innerHTML = `
+                <div class="glass rounded-3xl p-8 w-full text-center flex flex-col items-center gap-5 shadow-2xl"
+                     style="border: 2px solid ${a.teamColor}; box-shadow: 0 20px 50px ${a.teamColor}33;">
+                  <div class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-slate-900/80 text-slate-300 border border-white/10">
+                    Raum ${escapeHtml(roomCode)}
+                  </div>
+                  <div class="w-20 h-20 rounded-3xl flex items-center justify-center text-4xl"
+                       style="background:${a.teamColor}25; border:2px solid ${a.teamColor};">
+                    🏆
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-slate-300">Hallo ${escapeHtml(a.name)}, du bist in:</div>
+                    <h1 class="text-4xl font-black mt-1 tracking-tight" style="color:${a.teamColor};">
+                      ${escapeHtml(a.teamName)}!
+                    </h1>
+                  </div>
+                  <div class="w-full rounded-2xl bg-slate-900/70 border border-white/10 p-3.5 text-xs text-slate-300 flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Live verbunden – aktualisiert sich automatisch bei Änderungen.
+                  </div>
+                </div>
+              `;
+            } else {
+              clientRoot.innerHTML = `
+                <div class="glass rounded-3xl p-8 w-full text-center flex flex-col items-center gap-5 shadow-2xl border-emerald-500/30">
+                  <div class="w-20 h-20 rounded-3xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-4xl">
+                    ✅
+                  </div>
+                  <div>
+                    <h1 class="text-2xl font-black text-white">Du bist angemeldet!</h1>
+                    <p class="text-sm text-slate-300 mt-2">
+                      Hallo <strong>${escapeHtml(a.name)}</strong>! Warte auf die Bekanntgabe der Teams.
+                    </p>
+                  </div>
+                  <div class="w-full rounded-2xl bg-slate-900/70 border border-white/10 p-3.5 text-xs text-slate-400 flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Dein Team erscheint hier automatisch, sobald es freigegeben wird.
+                  </div>
+                </div>
+              `;
+            }
+            return;
+          }
+
+          // Eingabeformular
+          clientRoot.innerHTML = `
+            <div class="glass rounded-3xl p-6 sm:p-8 w-full flex flex-col gap-5 shadow-2xl">
+              <div class="text-center">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 border border-sky-500/30 text-xs font-bold text-sky-300 mb-2">
+                  Raum ${escapeHtml(roomCode)}
+                </span>
+                <h1 class="text-3xl font-black tracking-tight bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 bg-clip-text text-transparent">
+                  FairTeam
+                </h1>
+                <p class="text-sm text-slate-300 mt-1">Trag dich ein und lass dich fair in ein Team einteilen!</p>
+              </div>
+
+              <form id="client-join-form" class="flex flex-col gap-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5" for="c-name">Dein Name</label>
+                  <input id="c-name" type="text" maxlength="28" required placeholder="z. B. Mia"
+                         value="${escapeHtml(cState.name)}"
+                         class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold text-base" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5" for="c-age">Dein Alter (4–110)</label>
+                  <input id="c-age" type="number" min="4" max="110" required placeholder="z. B. 16"
+                         value="${escapeHtml(cState.age)}"
+                         class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-semibold text-base" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Geschlecht</label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="c-gender-m"
+                            class="py-4 rounded-2xl border-2 font-bold text-base transition ${
+                              cState.gender === "m"
+                                ? "border-sky-400 bg-sky-500/25 text-white shadow-lg shadow-sky-500/20"
+                                : "border-white/15 bg-slate-900/70 text-slate-300"
+                            }">
+                      ♂ Männlich
+                    </button>
+                    <button type="button" id="c-gender-w"
+                            class="py-4 rounded-2xl border-2 font-bold text-base transition ${
+                              cState.gender === "w"
+                                ? "border-pink-400 bg-pink-500/25 text-white shadow-lg shadow-pink-500/20"
+                                : "border-white/15 bg-slate-900/70 text-slate-300"
+                            }">
+                      ♀ Weiblich
+                    </button>
+                  </div>
+                </div>
+
+                <div id="c-form-err" class="hidden text-xs font-bold text-rose-400 text-center">
+                  Bitte wähle dein Geschlecht aus.
+                </div>
+
+                <button type="submit"
+                        class="w-full py-4 mt-1 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-500 hover:to-emerald-500 text-white font-black text-base shadow-xl transition active:scale-95">
+                  🚀 In Team einteilen lassen
+                </button>
+              </form>
+            </div>
+          `;
+
+          document.getElementById("c-name").addEventListener("input", (e) => (cState.name = e.target.value));
+          document.getElementById("c-age").addEventListener("input", (e) => (cState.age = e.target.value));
+          document.getElementById("c-gender-m").addEventListener("click", () => {
+            cState.gender = "m";
+            renderClient();
+          });
+          document.getElementById("c-gender-w").addEventListener("click", () => {
+            cState.gender = "w";
+            renderClient();
+          });
+
+          document.getElementById("client-join-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            if (!cState.gender) {
+              document.getElementById("c-form-err").classList.remove("hidden");
+              return;
+            }
+            const name = cState.name.trim();
+            const age = parseInt(cState.age, 10);
+            if (!name || isNaN(age) || age < 4 || age > 110) return;
+
+            const pid = cState.participantId || generateId();
+            cState.participantId = pid;
+            try {
+              localStorage.setItem(clientStorageKey, JSON.stringify({ participantId: pid, name }));
+            } catch (err) {}
+
+            if (cState.conn && cState.conn.open) {
+              cState.conn.send({
+                type: "REGISTER",
+                participantId: pid,
+                name,
+                age,
+                gender: cState.gender
+              });
+            }
+          });
+        }
+
+        function connectToHost() {
+          cState.status = "connecting";
+          cState.errorMsg = "";
+          renderClient();
+
+          if (cState.peer) {
+            try { cState.peer.destroy(); } catch (e) {}
+            cState.peer = null;
+          }
+
+          const waitPeer = setInterval(() => {
+            if (typeof Peer === "undefined") return;
+            clearInterval(waitPeer);
+
+            try {
+              const peer = new Peer();
+              cState.peer = peer;
+
+              const timeout = setTimeout(() => {
+                if (cState.status === "connecting") {
+                  cState.status = "error";
+                  cState.errorMsg = "Zeitüberschreitung beim Verbinden. Prüfe den Raumcode.";
+                  renderClient();
+                }
+              }, 9000);
+
+              peer.on("open", () => {
+                const conn = peer.connect("fairteam-" + roomCode, { reliable: true });
+                cState.conn = conn;
+
+                conn.on("open", () => {
+                  clearTimeout(timeout);
+                  if (cState.participantId) {
+                    // Prüfen, ob Zuteilung nach Reload noch existiert
+                    conn.send({ type: "SYNC_ME", participantId: cState.participantId });
+                  } else {
+                    cState.status = "form";
+                    renderClient();
+                  }
+                });
+
+                conn.on("data", (msg) => {
+                  if (!msg || typeof msg !== "object") return;
+                  if (msg.type === "ASSIGNMENT") {
+                    cState.assignment = msg;
+                    cState.status = "assigned";
+                    renderClient();
+                  } else if (msg.type === "NOT_FOUND" || msg.type === "REMOVED") {
+                    cState.participantId = null;
+                    cState.assignment = null;
+                    try { localStorage.removeItem(clientStorageKey); } catch (e) {}
+                    cState.status = "form";
+                    renderClient();
+                    if (msg.type === "REMOVED") {
+                      showToast("Du wurdest aus der Liste entfernt. Du kannst dich neu eintragen.");
+                    }
+                  }
+                });
+
+                conn.on("close", () => {
+                  cState.status = "error";
+                  cState.errorMsg = "Verbindung zum Host wurde getrennt.";
+                  renderClient();
+                });
+              });
+
+              peer.on("error", () => {
+                clearTimeout(timeout);
+                cState.status = "error";
+                cState.errorMsg = "Raum nicht gefunden oder Server nicht erreichbar.";
+                renderClient();
+              });
+            } catch (e) {
+              cState.status = "error";
+              cState.errorMsg = "Verbindung in dieser Umgebung nicht möglich.";
+              renderClient();
+            }
+          }, 120);
+        }
+
+        connectToHost();
+      }
+    })();
+  </script>
+</body>
+</html>
